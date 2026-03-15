@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkyCast Pro | All-in-One</title>
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- CSS STYLES --- */
+        :root {
+            --bg-color: #f0f2f5; --card-bg: rgba(255, 255, 255, 0.95); --text-primary: #1a1a1a;
+            --text-secondary: #666; --accent: #007bff; --success: #00c853; --warning: #ffab00;
+            --danger: #d50000; --shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+            --border: 1px solid rgba(255, 255, 255, 0.6); --map-filter: none; --score-color: var(--success);
+        }
+        [data-theme="dark"] {
+            --bg-color: #0f172a; --card-bg: rgba(30, 41, 59, 0.95); --text-primary: #f8fafc;
+            --text-secondary: #94a3b8; --shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            --border: 1px solid rgba(255, 255, 255, 0.1); --map-filter: invert(90%) hue-rotate(180deg) brightness(0.9);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; transition: background 0.3s, color 0.3s; }
+        body { background: var(--bg-color); color: var(--text-primary); min-height: 100vh; display: flex; justify-content: center; padding: 20px; }
+        
+        .app-container {
+            width: 100%; max-width: 1200px; background: var(--card-bg);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-radius: 24px; padding: 24px; box-shadow: var(--shadow);
+            border: var(--border); display: flex; flex-direction: column; gap: 24px;
+        }
+
+        /* Header */
+        .header { display: flex; justify-content: space-between; align-items: center; }
+        .logo { display: flex; align-items: center; gap: 10px; }
+        .logo h1 { font-size: 20px; font-weight: 700; background: linear-gradient(to right, #00c6ff, #0072ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .header-actions { display: flex; gap: 10px; }
+        .icon-btn, .unit-btn { background: rgba(128,128,128,0.1); border: none; padding: 8px 12px; border-radius: 12px; cursor: pointer; font-size: 16px; color: var(--text-primary); }
+        .icon-btn:hover, .unit-btn:hover { transform: scale(1.05); background: rgba(128,128,128,0.2); }
+
+        /* Search */
+        .search-section { display: flex; gap: 10px; flex-wrap: wrap; }
+        .input-wrapper { flex: 1; display: flex; background: rgba(128,128,128,0.1); border-radius: 16px; padding: 4px; min-width: 200px; border: 2px solid transparent; }
+        .input-wrapper:focus-within { border-color: var(--accent); background: rgba(255,255,255,0.5); }
+        .input-wrapper select { flex: 1; background: transparent; border: none; padding: 10px; color: var(--text-primary); outline: none; cursor: pointer; font-size: 14px; }
+        .input-wrapper select:first-child { border-right: 1px solid rgba(128,128,128,0.2); font-weight: 600; }
+        .input-wrapper select:disabled { color: #999; cursor: not-allowed; background: rgba(0,0,0,0.05); }
+        .action-buttons { display: flex; gap: 8px; }
+        .action-buttons button { width: 44px; height: 44px; border-radius: 12px; border: none; background: linear-gradient(135deg, #00c6ff, #0072ff); color: white; font-size: 18px; cursor: pointer; }
+        .action-buttons button:hover { transform: translateY(-2px); }
+        #voiceBtn.listening { background: #ef4444; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+
+        /* Layout */
+        .content-grid { display: grid; grid-template-columns: 1fr 1.5fr; gap: 24px; }
+        @media (max-width: 900px) { .content-grid { grid-template-columns: 1fr; } }
+        .card-panel { background: rgba(128,128,128,0.05); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 20px; border: 1px solid rgba(128,128,128,0.1); }
+
+        /* Bio Score */
+        .bio-score-container { background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05)); border-radius: 16px; padding: 20px; text-align: center; border: 1px solid rgba(128,128,128,0.2); }
+        .bio-score-value { font-size: 42px; font-weight: 800; color: var(--score-color); }
+        .bio-bar-bg { width: 100%; height: 6px; background: rgba(128,128,128,0.2); border-radius: 3px; margin-top: 15px; overflow: hidden; }
+        .bio-bar-fill { height: 100%; background: var(--score-color); width: 0%; transition: width 1s ease; }
+
+        /* Weather Main */
+        .weather-main { display: flex; align-items: center; justify-content: space-between; }
+        .weather-icon-large { font-size: 72px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.2)); }
+        .temp-block h2 { font-size: 56px; font-weight: 700; line-height: 1; }
+        .temp-block p { font-size: 18px; color: var(--text-secondary); text-transform: capitalize; }
+        
+        /* Stats & Checklist */
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .stat-box { background: rgba(128,128,128,0.1); padding: 12px; border-radius: 12px; text-align: center; }
+        .stat-val { font-size: 16px; font-weight: 700; display: block; }
+        .stat-lbl { font-size: 11px; color: var(--text-secondary); }
+        .checklist-items { list-style: none; margin-top: 10px; }
+        .checklist-item { display: flex; align-items: center; gap: 10px; padding: 10px; background: rgba(128,128,128,0.05); border-radius: 10px; margin-bottom: 8px; cursor: pointer; user-select: none; }
+        .checklist-item:hover { background: rgba(128,128,128,0.1); }
+        .checklist-item.completed { opacity: 0.6; text-decoration: line-through; background: rgba(0, 200, 83, 0.1); }
+        .custom-checkbox { width: 18px; height: 18px; border: 2px solid var(--accent); border-radius: 5px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .checklist-item.completed .custom-checkbox { background: var(--accent); }
+        .checklist-item.completed .custom-checkbox::after { content: '✓'; color: white; font-size: 12px; }
+
+        /* Map & Forecast */
+        .map-container { height: 250px; border-radius: 16px; overflow: hidden; z-index: 1; }
+        #map { height: 100%; width: 100%; filter: var(--map-filter); }
+        .forecast-scroll { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 5px; }
+        .forecast-card { min-width: 90px; background: rgba(128,128,128,0.1); padding: 12px; border-radius: 14px; text-align: center; flex-shrink: 0; }
+        .fc-day { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+        .fc-icon { font-size: 20px; margin: 6px 0; }
+        .fc-temp { font-size: 15px; font-weight: 700; }
+
+        /* Utilities */
+        .loader-container { text-align: center; padding: 40px; }
+        .spinner { width: 40px; height: 40px; border: 4px solid rgba(128,128,128,0.2); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .error-msg { background: rgba(213, 0, 0, 0.1); color: var(--danger); padding: 15px; border-radius: 12px; text-align: center; display: none; border: 1px solid rgba(213,0,0,0.3); }
+        .ai-advice { background: linear-gradient(135deg, rgba(0, 123, 255, 0.1), rgba(0, 123, 255, 0.05)); border-left: 4px solid var(--accent); padding: 15px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
+        .debug-btn { margin-top: 20px; padding: 10px 20px; background: #333; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-size: 12px; opacity: 0.7; align-self: center; }
+        .debug-btn:hover { opacity: 1; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header class="header">
+        <div class="logo"><span>⛅</span><h1>SkyCast Pro</h1></div>
+        <div class="header-actions">
+            <button id="themeToggle" class="icon-btn" title="Toggle Theme">🌙</button>
+            <button id="unitToggle" class="unit-btn" title="Toggle Unit">°F</button>
+        </div>
+    </header>
+
+    <div class="search-section">
+        <div class="input-wrapper">
+            <select id="countrySelect">
+                <option value="">🌍 1. Select Country</option>
+                <option value="US">🇺 USA</option><option value="GB">🇬 UK</option><option value="IN">🇮 India</option>
+                <option value="BR">🇧 Brazil</option><option value="CA">🇨 Canada</option><option value="AU">🇦 Australia</option>
+                <option value="JP">🇯 Japan</option><option value="DE">🇩 Germany</option><option value="FR">🇫 France</option>
+            </select>
+            <select id="citySelect" disabled><option value="">2. Select City</option></select>
+        </div>
+        <div class="action-buttons">
+            <button id="voiceBtn" title="Voice Search">🎤</button>
+            <button id="locationBtn" title="My Location">📍</button>
+            <button id="searchBtn" title="Search">🔍</button>
+        </div>
+    </div>
+
+    <div class="loader-container" id="loader" style="display:none;">
+        <div class="spinner"></div><p id="loaderText">Connecting to Satellite...</p>
+    </div>
+    
+    <div class="error-msg" id="errorMsg"></div>
+
+    <main class="content-grid" id="mainContent" style="display:none;">
+        <!-- Left Column -->
+        <section class="card-panel">
+            <div class="weather-header">
+                <h2 id="cityName">--</h2>
+                <p id="currentDate" style="font-size:13px; color:var(--text-secondary)">--</p>
+            </div>
+
+            <!-- Unique Feature: Bio-Score -->
+            <div class="bio-score-container">
+                <div class="bio-score-value" id="bioScore">--</div>
+                <div style="font-size:12px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:1px; margin-top:5px;">Human Comfort Index</div>
+                <div class="bio-status" id="bioStatus" style="margin-top:8px; font-weight:600; font-size:14px;">Calculating...</div>
+                <div class="bio-bar-bg"><div class="bio-bar-fill" id="bioBar"></div></div>
+            </div>
+
+            <div class="weather-main">
+                <span class="weather-icon-large" id="weatherIcon">☁️</span>
+                <div class="temp-block">
+                    <h2 id="currentTemp">--°</h2>
+                    <p id="weatherDesc">--</p>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-box"><span class="stat-val" id="humidity">--%</span><span class="stat-lbl">Humidity</span></div>
+                <div class="stat-box"><span class="stat-val" id="windSpeed">--</span><span class="stat-lbl">Wind</span></div>
+                <div class="stat-box"><span class="stat-val" id="visibility">--</span><span class="stat-lbl">Vis.</span></div>
+            </div>
+
+            <div class="ai-advice">
+                <span style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--accent); display:block; margin-bottom:6px;">🤖 AI Insight</span>
+                <span id="adviceText">Generating advice...</span>
+            </div>
+
+            <div class="checklist-container">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h3 style="font-size:15px; font-weight:600;">📋 Daily Checklist</h3>
+                    <button id="resetChecklist" style="background:transparent; border:1px solid rgba(128,128,128,0.3); color:var(--text-secondary); width:24px; height:24px; border-radius:50%; cursor:pointer; font-size:12px;">↻</button>
+                </div>
+                <ul class="checklist-items" id="checklistItems"></ul>
+                <p id="checklistStatus" style="font-size:11px; text-align:right; margin-top:8px; color:var(--text-secondary);">0/0</p>
+            </div>
+        </section>
+
+        <!-- Right Column -->
+        <section class="card-panel">
+            <div class="map-container"><div id="map"></div></div>
+            <div style="margin-top:15px;">
+                <h3 style="font-size:16px; margin-bottom:12px;">5-Day Forecast</h3>
+                <div class="forecast-scroll" id="forecastList"></div>
+            </div>
+        </section>
+    </main>
+
+    <button class="debug-btn" onclick="forceTestSearch()">🧪 Test: Load London Weather</button>
+</div>
+
+<!-- Scripts -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // --- CONFIGURATION ---
+    // ✅ YOUR API KEY IS HERE
+    const API_KEY = "24df96c4c5737d08ba4c3d09142c2143"; 
+    const BASE_URL = "https://api.openweathermap.org/data/2.5/";
+    const GEO_URL = "https://api.openweathermap.org/geo/1.0/";
+
+    // --- STATE ---
+    let currentUnit = 'metric';
+    let mapInstance = null, markerInstance = null;
+    
+    // Database of Cities
+    const citiesDB = {
+        "US": ["New York", "Los Angeles", "Chicago", "Houston", "Miami"],
+        "GB": ["London", "Manchester", "Birmingham", "Liverpool"],
+        "IN": ["Mumbai", "Delhi", "Bangalore", "Chennai"],
+        "BR": ["Sao Paulo", "Rio de Janeiro", "Brasilia", "Salvador"],
+        "CA": ["Toronto", "Montreal", "Vancouver", "Calgary"],
+        "AU": ["Sydney", "Melbourne", "Brisbane", "Perth"],
+        "JP": ["Tokyo", "Osaka", "Kyoto", "Yokohama"],
+        "DE": ["Berlin", "Munich", "Hamburg", "Frankfurt"],
+        "FR": ["Paris", "Marseille", "Lyon", "Toulouse"]
+    };
+
+    // --- DOM ELEMENTS ---
+    const els = {
+        themeToggle: document.getElementById('themeToggle'),
+        unitToggle: document.getElementById('unitToggle'),
+        countrySelect: document.getElementById('countrySelect'),
+        citySelect: document.getElementById('citySelect'),
+        voiceBtn: document.getElementById('voiceBtn'),
+        locationBtn: document.getElementById('locationBtn'),
+        searchBtn: document.getElementById('searchBtn'),
+        loader: document.getElementById('loader'),
+        loaderText: document.getElementById('loaderText'),
+        mainContent: document.getElementById('mainContent'),
+        error: document.getElementById('errorMsg'),
+        cityName: document.getElementById('cityName'),
+        currentDate: document.getElementById('currentDate'),
+        weatherIcon: document.getElementById('weatherIcon'),
+        currentTemp: document.getElementById('currentTemp'),
+        weatherDesc: document.getElementById('weatherDesc'),
+        humidity: document.getElementById('humidity'),
+        windSpeed: document.getElementById('windSpeed'),
+        visibility: document.getElementById('visibility'),
+        adviceText: document.getElementById('adviceText'),
+        forecastList: document.getElementById('forecastList'),
+        checklistItems: document.getElementById('checklistItems'),
+        checklistStatus: document.getElementById('checklistStatus'),
+        bioScore: document.getElementById('bioScore'),
+        bioStatus: document.getElementById('bioStatus'),
+        bioBar: document.getElementById('bioBar')
+    };
+
+    // --- INITIALIZATION ---
+    function init() {
+        loadTheme();
+        loadLastSearch();
+        setupEventListeners();
+        initMap();
+        console.log("App Initialized. API Key:", API_KEY ? "Loaded" : "Missing");
+    }
+
+    function setupEventListeners() {
+        els.themeToggle.onclick = toggleTheme;
+        els.unitToggle.onclick = toggleUnit;
+        els.searchBtn.onclick = handleManualSearch;
+        els.locationBtn.onclick = handleGeoLocation;
+        els.voiceBtn.onclick = handleVoiceSearch;
+        document.getElementById('resetChecklist').onclick = () => { if(confirm("Reset checklist?")) location.reload(); };
+        
+        els.countrySelect.onchange = (e) => {
+            const c = e.target.value;
+            els.citySelect.innerHTML = '<option value="">2. Select City</option>';
+            if (c && citiesDB[c]) {
+                els.citySelect.disabled = false;
+                citiesDB[c].forEach(city => {
+                    const opt = document.createElement('option'); opt.value = city; opt.textContent = city;
+                    els.citySelect.appendChild(opt);
+                });
+            } else els.citySelect.disabled = true;
+        };
+        els.citySelect.onchange = () => { if (els.citySelect.value && els.countrySelect.value) fetchWeather(els.citySelect.value, els.countrySelect.value); };
+    }
+
+    // --- CORE LOGIC ---
+    async function fetchWeather(city, country, isRetry = false) {
+        showLoader(isRetry ? "Updating..." : "Analyzing Biometrics...");
+        els.error.style.display = 'none';
+        els.mainContent.style.display = 'none';
+
+        if (!city || city.trim() === "") { showError("Please select a city."); return; }
+
+        try {
+            let query = city;
+            if (country && country.trim() !== "") query = `${city},${country}`;
+
+            const units = currentUnit === 'metric' ? 'metric' : 'imperial';
+            const url = `${BASE_URL}weather?q=${encodeURIComponent(query)}&units=${units}&appid=${API_KEY}`;
+            
+            console.log("Fetching:", url);
+            const wRes = await fetch(url);
+            
+            if (wRes.status === 401) throw new Error("Invalid API Key. Wait 10 mins if new.");
+            if (wRes.status === 404) {
+                if (country && country.trim() !== "") {
+                    console.log("Retrying without country...");
+                    const fallbackUrl = `${BASE_URL}weather?q=${encodeURIComponent(city)}&units=${units}&appid=${API_KEY}`;
+                    const fallbackRes = await fetch(fallbackUrl);
+                    if (fallbackRes.ok) {
+                        const wData = await fallbackRes.json();
+                        const fRes = await fetch(`${BASE_URL}forecast?q=${encodeURIComponent(city)}&units=${units}&appid=${API_KEY}`);
+                        const fData = fRes.ok ? await fRes.json() : null;
+                        updateUI(wData, fData);
+                        saveLastSearch(city, "");
+                        els.mainContent.style.display = 'grid';
+                        hideLoader();
+                        return;
+                    }
+                }
+                throw new Error(`City "${city}" not found.`);
+            }
+            if (!wRes.ok) throw new Error(`Server Error: ${wRes.status}`);
+
+            const wData = await wRes.json();
+            const fRes = await fetch(`${BASE_URL}forecast?q=${encodeURIComponent(query)}&units=${units}&appid=${API_KEY}`);
+            const fData = fRes.ok ? await fRes.json() : null;
+
+            updateUI(wData, fData);
+            saveLastSearch(city, country);
+            els.mainContent.style.display = 'grid';
+
+        } catch (err) {
+            showError(err.message);
+        } finally {
+            hideLoader();
+        }
+    }
+
+    function updateUI(w, f) {
+        els.cityName.textContent = `${w.name}, ${w.sys.country}`;
+        els.currentDate.textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+        els.currentTemp.textContent = `${Math.round(w.main.temp)}°${currentUnit === 'metric' ? 'C' : 'F'}`;
+        els.weatherDesc.textContent = w.weather[0].description;
+        els.humidity.textContent = `${w.main.humidity}%`;
+        els.windSpeed.textContent = `${w.wind.speed} ${currentUnit === 'metric' ? 'km/h' : 'mph'}`;
+        els.visibility.textContent = `${(w.visibility / 1000).toFixed(1)} km`;
+        
+        const icons = { 'Clear':'☀️','Clouds':'☁️','Rain':'🌧️','Drizzle':'🌦️','Thunderstorm':'⛈️','Snow':'❄️','Mist':'🌫️','Fog':'🌫️' };
+        els.weatherIcon.textContent = icons[w.weather[0].main] || '🌤️';
+
+        calculateBioScore(w.main.temp, w.main.humidity, w.wind.speed);
+        generateAIAdvice(w);
+        generateChecklist(w);
+        updateForecast(f);
+        updateMap(w.coord.lat, w.coord.lon, w.name);
+    }
+
+    // --- BIO-METRIC SCORE ---
+    function calculateBioScore(temp, humidity, wind) {
+        let score = 100;
+        let status = "Perfect Equilibrium";
+        let color = "var(--success)";
+        if (temp > 25) score -= (temp - 25) * 3;
+        else if (temp < 20) score -= (20 - temp) * 2;
+        if (humidity > 60) score -= (humidity - 60) * 0.8;
+        else if (humidity < 40) score -= (40 - humidity) * 0.5;
+        if (wind > 20) score -= 10;
+        if (temp > 35 && humidity > 60) score -= 20;
+        score = Math.max(0, Math.min(100, Math.round(score)));
+        
+        if (score >= 90) { status = "Optimal Comfort"; color = "var(--success)"; }
+        else if (score >= 70) { status = "Moderate Stress"; color = "var(--warning)"; }
+        else if (score >= 40) { status = "High Discomfort"; color = "#ff6d00"; }
+        else { status = "Extreme Caution"; color = "var(--danger)"; }
+
+        els.bioScore.textContent = score;
+        els.bioStatus.textContent = status;
+        els.bioStatus.style.color = color;
+        document.documentElement.style.setProperty('--score-color', color);
+        setTimeout(() => { els.bioBar.style.width = `${score}%`; }, 100);
+    }
+
+    // --- FORECAST ---
+    function updateForecast(data) {
+        els.forecastList.innerHTML = '';
+        if (!data) return;
+        const daily = data.list.filter(i => i.dt_txt.includes("12:00:00")).slice(0, 5);
+        const icons = { 'Clear':'☀️','Clouds':'☁️','Rain':'🌧️','Drizzle':'🌦️','Thunderstorm':'⛈️','Snow':'❄️' };
+        daily.forEach(d => {
+            const date = new Date(d.dt * 1000).toLocaleDateString('en-US', { weekday: 'short' });
+            const card = document.createElement('div'); card.className = 'forecast-card';
+            card.innerHTML = `<div class="fc-day">${date}</div><div class="fc-icon">${icons[d.weather[0].main]||'🌤️'}</div><div class="fc-temp">${Math.round(d.main.temp)}°</div>`;
+            els.forecastList.appendChild(card);
+        });
+    }
+
+    // --- MAP ---
+    function initMap() {
+        mapInstance = L.map('map', { zoomControl: false }).setView([20, 0], 2);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '' }).addTo(mapInstance);
+    }
+    function updateMap(lat, lon, name) {
+        if (!mapInstance) return;
+        mapInstance.setView([lat, lon], 10);
+        if (markerInstance) mapInstance.removeLayer(markerInstance);
+        markerInstance = L.marker([lat, lon]).addTo(mapInstance).bindPopup(`<b>${name}</b>`).openPopup();
+    }
+
+    // --- AI & CHECKLIST ---
+    function generateAIAdvice(w) {
+        const t = w.main.temp, c = w.weather[0].main.toLowerCase(), h = w.main.humidity;
+        let tips = [];
+        if (t > 30) tips.push("Heat stress risk. Hydrate constantly.");
+        else if (t < 10) tips.push("Cold shock risk. Layer up immediately.");
+        else tips.push("Temperature is manageable.");
+        if (c.includes('rain')) tips.push("Precipitation detected. Umbrella essential.");
+        if (h > 80) tips.push("High humidity reduces sweat evaporation.");
+        els.adviceText.textContent = tips.join(" ");
+    }
+
+    function generateChecklist(w) {
+        const t = w.main.temp, c = w.weather[0].main.toLowerCase(), city = w.name;
+        const key = `checklist_${city}_${new Date().toDateString()}`;
+        let items = [{id:'phone', text:'Charge phone', always:true}];
+        if (t > 30) items.push({id:'water', text:'Carry water bottle'}, {id:'sun', text:'Apply sunscreen'});
+        if (t < 10) items.push({id:'coat', text:'Wear thermal layers'});
+        if (c.includes('rain')) items.push({id:'umb', text:'Grab umbrella'}, {id:'shoes', text:'Waterproof shoes'});
+        if (w.wind.speed > 15) items.push({id:'hat', text:'Secure hat/hood'});
+
+        let saved = JSON.parse(localStorage.getItem(key) || 'null');
+        if (!saved) { saved = items.map(i => ({...i, completed:false})); localStorage.setItem(key, JSON.stringify(saved)); }
+
+        els.checklistItems.innerHTML = '';
+        let done = 0;
+        saved.forEach((item, idx) => {
+            if(item.completed) done++;
+            const li = document.createElement('li');
+            li.className = `checklist-item ${item.completed?'completed':''}`;
+            li.onclick = () => {
+                saved[idx].completed = !saved[idx].completed;
+                localStorage.setItem(key, JSON.stringify(saved));
+                generateChecklist(w);
+            };
+            li.innerHTML = `<div class="custom-checkbox"></div><span class="checklist-text">${item.text}</span>`;
+            els.checklistItems.appendChild(li);
+        });
+        els.checklistStatus.textContent = `${done}/${saved.length} Done`;
+    }
+
+    // --- UTILS ---
+    function handleManualSearch() { 
+        if(els.citySelect.value && els.countrySelect.value) fetchWeather(els.citySelect.value, els.countrySelect.value); 
+        else if (els.citySelect.value) fetchWeather(els.citySelect.value, "");
+        else showError("Please select a city from the list.");
+    }
+    function handleGeoLocation() {
+        if(!navigator.geolocation) return showError("Geolocation not supported");
+        showLoader("Locating...");
+        navigator.geolocation.getCurrentPosition(async pos => {
+            try {
+                const res = await fetch(`${GEO_URL}reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&limit=1&appid=${API_KEY}`);
+                const data = await res.json();
+                if(data && data.length > 0) { 
+                    els.countrySelect.value = data[0].country; 
+                    els.countrySelect.onchange(); 
+                    setTimeout(()=>{ els.citySelect.value = data[0].name; fetchWeather(data[0].name, data[0].country); }, 100); 
+                } else { showError("Could not identify city."); }
+            } catch(e) { showError("Location lookup failed."); }
+        }, ()=>{ showError("Permission denied."); hideLoader(); });
+    }
+    function handleVoiceSearch() {
+        if(!('webkitSpeechRecognition' in window)) return showError("Use Chrome for voice");
+        const rec = new webkitSpeechRecognition(); rec.lang='en-US';
+        els.voiceBtn.classList.add('listening'); showLoader("Listening...");
+        rec.onresult = e => {
+            els.voiceBtn.classList.remove('listening'); hideLoader();
+            const txt = e.results[0][0].transcript.toLowerCase();
+            for(const [c, cities] of Object.entries(citiesDB)) {
+                for(const city of cities) {
+                    if(txt.includes(city.toLowerCase())) {
+                        els.countrySelect.value=c; els.countrySelect.onchange();
+                        setTimeout(()=>{ els.citySelect.value=city; fetchWeather(city,c); }, 100);
+                        return;
+                    }
+                }
+            }
+            const clean = txt.replace(/weather in|what is|show me/g, '').trim();
+            if(clean.length > 2) fetchWeather(clean, "");
+            else showError(`Could not find city in "${txt}"`);
+        };
+        rec.onerror = () => { els.voiceBtn.classList.remove('listening'); hideLoader(); showError("Voice error"); };
+        rec.start();
+    }
+    function toggleUnit() { 
+        currentUnit = currentUnit==='metric'?'imperial':'metric'; 
+        els.unitToggle.textContent = currentUnit==='metric'?'°F':'°C'; 
+        if(els.citySelect.value) fetchWeather(els.citySelect.value, els.countrySelect.value, true); 
+    }
+    function toggleTheme() {
+        const isDark = document.body.getAttribute('data-theme')==='dark';
+        document.body.setAttribute('data-theme', isDark?'light':'dark');
+        els.themeToggle.textContent = isDark?'🌙':'☀️';
+        localStorage.setItem('theme', isDark?'light':'dark');
+    }
+    function loadTheme() { 
+        const t = localStorage.getItem('theme')||'light'; 
+        document.body.setAttribute('data-theme', t); 
+        els.themeToggle.textContent = t==='dark'?'☀️':'🌙'; 
+    }
+    function saveLastSearch(c, co) { localStorage.setItem('lastSearch', JSON.stringify({c, co})); }
+    function loadLastSearch() {
+        const s = localStorage.getItem('lastSearch');
+        if(s) { 
+            const {c, co} = JSON.parse(s); 
+            if(co && citiesDB[co]) { els.countrySelect.value = co; els.countrySelect.onchange(); }
+            setTimeout(()=>{ els.citySelect.value = c; fetchWeather(c, co); }, 100); 
+        }
+    }
+    function showLoader(t) { els.loaderText.textContent=t; els.loader.style.display='block'; els.mainContent.style.display='none'; }
+    function hideLoader() { els.loader.style.display='none'; }
+    function showError(msg) { els.error.textContent = msg; els.error.style.display = 'block'; els.mainContent.style.display = 'none'; }
+
+    // Debug Function
+    window.forceTestSearch = function() {
+        els.countrySelect.value = "GB";
+        els.countrySelect.onchange();
+        setTimeout(() => { els.citySelect.value = "London"; fetchWeather("London", "GB"); }, 200);
+    };
+
+    // Start App
+    init();
+</script>
+</body>
+</html>
